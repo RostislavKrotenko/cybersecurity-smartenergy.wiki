@@ -1,167 +1,108 @@
-# Запуск
+# Running
 
-## Запуск через Docker (основний спосіб)
+## Prerequisites
 
-### Batch-режим (demo)
+- Python 3.11+
+- Docker and Docker Compose (for containerised mode)
 
-Генерація подій, аналіз та запуск дашборду однією командою:
-
-```bash
-make demo
-```
-
-Це послідовно виконує:
-
-1. Збірку Docker-образу.
-2. Emulator: генерація `data/events.csv`.
-3. Analyzer: аналіз подій, запис `out/results.csv`, `out/incidents.csv`, звітів та графіків.
-4. Dashboard: запуск Streamlit UI на порту 8501.
-
-Або покроково:
+## Local setup
 
 ```bash
-# Збірка
-docker compose --profile demo build
-
-# Тільки генерація подій
-docker compose run --rm emulator
-
-# Тільки аналіз
-docker compose run --rm analyzer
-
-# Тільки UI
-docker compose up ui
-```
-
-### Live-режим (стрімінг)
-
-Безперервна генерація, аналіз та дашборд в реальному часі:
-
-```bash
-docker compose --profile live up --build
-```
-
-Або через make:
-
-```bash
-make docker-live
-```
-
-Це запускає три сервіси паралельно:
-
-- `emulator-live` -- стрімить JSONL-події у `data/live/events.jsonl` з інтервалом 500 мс.
-- `analyzer-live` -- хвостить JSONL-файл у watch-режимі, перерахунок кожну секунду.
-- `ui-live` -- Streamlit дашборд з автооновленням.
-
-Дашборд доступний на порту 8501.
-
-### Normalizer (окремо)
-
-Нормалізація сирих лог-файлів з `logs/`:
-
-```bash
-docker compose run --rm normalizer
-```
-
-### Зупинка контейнерів
-
-```bash
-docker compose down --remove-orphans
-
-# Повне очищення (образи + volumes)
-make docker-clean
-```
-
-## Запуск локально (без Docker)
-
-### Підготовка
-
-```bash
+git clone https://github.com/RostislavKrotenko/cybersecurity-smartenergy.git
+cd cybersecurity-smartenergy
 python3 -m venv .venv
 source .venv/bin/activate
-pip install --upgrade pip
 pip install -r requirements.txt
 pip install -e .
 ```
 
-Або через make:
-
-```bash
-make install
-```
-
-### Послідовний запуск
-
-```bash
-# 1. Генерація подій
-python -m src.emulator --seed 42 --out data/events.csv --log-level INFO
-
-# 2. Аналіз
-python -m src.analyzer --input data/events.csv --out-dir out --policies all --horizon-days 1
-
-# 3. Дашборд
-streamlit run src/dashboard/app.py --server.headless true --server.port 8501
-```
-
-Або однією командою:
+## Batch mode (Make)
 
 ```bash
 make demo-local
 ```
 
-### Live-режим локально
+Or step by step:
+
+```bash
+make generate    # Emulate events -> data/events.csv
+make analyze     # Analyze -> out/results.csv, out/incidents.csv
+make ui          # Dashboard -> http://localhost:8501
+```
+
+## Live mode (without Docker)
 
 ```bash
 make demo-live
 ```
 
-Це запускає emulator, analyzer та dashboard у фоні. Зупинити -- Ctrl+C.
+The emulator continuously generates events, the analyzer processes them in real time, and the dashboard auto-refreshes.
 
-## Типові CLI-прапорці
+## Docker Compose (recommended)
 
-### Emulator
+```bash
+# Live mode
+docker compose --profile live up --build
 
-| Прапорець | Опис | За замовчуванням |
-|-----------|------|-----------------|
-| `--seed` | Random seed для детермінованих результатів | 42 |
-| `--days` | Тривалість симуляції в днях (перевизначає YAML) | з scenarios.yaml |
-| `--out` | Шлях вихідного файлу | `data/events.csv` |
-| `--format` | Формат виходу: `csv` або `jsonl` | `csv` |
-| `--live` | Увімкнути live (нескінченний) стрімінг | false |
-| `--live-interval-ms` | Інтервал між подіями у live-режимі | 500 |
-| `--max-events` | Макс. кількість подій у live-режимі | без обмежень |
+# Batch mode
+make demo
+```
 
-### Analyzer
+Dashboard: http://localhost:8501
 
-| Прапорець | Опис | За замовчуванням |
-|-----------|------|-----------------|
-| `--input` | Вхідний файл (CSV або JSONL) | `data/events.csv` |
-| `--out-dir` | Тека для результатів | `out` |
-| `--policies` | Політики через кому або `all` | `all` |
-| `--horizon-days` | Горизонт аналізу в днях | з даних |
-| `--watch` | Watch-режим (tail JSONL) | false |
-| `--poll-interval-ms` | Інтервал опитування у watch-режимі | 1000 |
+## Testing
 
-### Normalizer
+```bash
+make test        # Run tests
+make test-cov    # Tests with coverage
+make lint        # Code quality (ruff)
+```
 
-| Прапорець | Опис | За замовчуванням |
-|-----------|------|-----------------|
-| `--inputs` | Glob-патерн для вхідних файлів | `logs/*.log` |
-| `--mapping` | Шлях до mapping config | `config/mapping.yaml` |
-| `--out` | Вихідний CSV | `data/events.csv` |
-| `--quarantine` | CSV для нерозпарсених рядків | `out/quarantine.csv` |
-| `--timezone` | Часова зона вхідних логів | `UTC` |
+## Timestamps and display timezone
 
-## Де лежать результати
+All data files (`data/events.csv`, `data/live/events.jsonl`, `out/incidents.csv`, `out/results.csv`) store timestamps in **UTC**.
 
-| Шлях | Вміст |
-|------|-------|
-| `data/events.csv` | Згенеровані/нормалізовані події (batch). |
-| `data/live/events.jsonl` | Стрім подій (live). |
-| `out/results.csv` | Агреговані метрики по політиках. |
-| `out/incidents.csv` | Усі інциденти. |
-| `out/report.txt` | Текстовий звіт. |
-| `out/report.html` | HTML-звіт. |
-| `out/plots/` | PNG-графіки (availability, downtime, mttd_mttr). |
-| `out/quarantine.csv` | Нерозпарсені рядки (normalizer). |
-| `out/normalize_stats.json` | Статистика нормалізації. |
+The dashboard sidebar contains a **Display timezone** selector (default: `Europe/Kyiv`). When a timezone other than UTC is selected, the UI converts timestamps for chart axes and table columns before rendering. This conversion happens exclusively in the Streamlit frontend (`src/dashboard/ui/charts.py` and `src/dashboard/data_access.py`); no backend module performs timezone conversion.
+
+If you observe timestamps that look shifted, verify the sidebar timezone selector. The raw data is always UTC.
+
+## Demo High-Rate profile
+
+The `demo_high_rate` profile generates approximately 3--6 incidents per minute. This is the default profile when running via Docker Compose.
+
+### Emulator CLI parameters
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `--profile demo_high_rate` | `default` | Activates the high-rate event stream |
+| `--live-interval-ms` | `250` | Interval between ticks (ms) |
+| `--attack-every-sec` | `10` | Seconds between burst injections |
+| `--background-events-per-tick` | `20` | Background events per tick |
+| `--max-file-mb` | `50` | File rotation threshold (MB) |
+
+### Manual launch (without Docker)
+
+```bash
+# Terminal 1 -- emulator
+python -m src.emulator \
+  --live \
+  --profile demo_high_rate \
+  --live-interval-ms 250 \
+  --attack-every-sec 10 \
+  --background-events-per-tick 20 \
+  --max-file-mb 50 \
+  --out data/live/events.jsonl \
+  --raw-log-dir logs/live \
+  --csv-out data/live/events.csv
+
+# Terminal 2 -- analyzer (watch mode)
+python -m src.analyzer \
+  --input data/live/events.jsonl \
+  --watch \
+  --poll-interval-ms 1000 \
+  --out-dir out \
+  --policies all
+
+# Terminal 3 -- dashboard (auto-refresh 3 sec)
+SMARTENERGY_LIVE_MODE=1 streamlit run src/dashboard/app.py
+```

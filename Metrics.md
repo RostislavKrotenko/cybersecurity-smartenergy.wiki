@@ -1,137 +1,63 @@
-# Метрики
+# Metrics
 
-Модуль метрик (`src/analyzer/metrics.py`) обчислює агреговані показники кіберстійкості для кожної політики на основі списку інцидентів.
+Resilience metrics are computed by `src/analyzer/metrics.py` for each security policy. The input is a list of `Incident` objects produced by the correlator.
 
-## Формули
+## Downtime definition
 
-### Availability (%)
+**Downtime = `start_ts` to `recover_ts`** for every incident with severity >= high.
 
-```
-availability_pct = (1 - total_downtime / horizon) * 100
-```
+This interval includes both MTTD (time before the incident is detected) and MTTR (time from detection to full recovery). The rationale is that the system is impaired from the moment the first malicious or anomalous event occurs, regardless of whether it has been detected yet.
 
-- `horizon` -- загальний горизонт аналізу в секундах (визначається з часового діапазону подій або через `--horizon-days`, мінімум 1 година).
-- `total_downtime` -- сумарна тривалість інцидентів з severity >= high (зі злиттям інтервалів, що перетинаються).
-
-### Total Downtime (год)
+Overlapping intervals across concurrent incidents are **merged** before summing, so the same wall-clock second is never counted twice.
 
 ```
-total_downtime_hr = total_downtime_sec / 3600
+total_downtime = SUM(recover_ts - start_ts)   # after merging overlaps
 ```
 
-Downtime враховує лише інциденти з severity `high` або `critical`. Перетинаючі часові інтервали зливаються, щоб уникнути подвійного рахування.
+Only incidents with `severity` in {`high`, `critical`} contribute to downtime. Incidents rated `low` or `medium` are tracked but do not reduce availability.
 
-### Mean Time To Detect (MTTD)
+## Formulas
 
-```
-mean_mttd_min = avg(mttd_sec для всіх інцидентів) / 60
-```
+| Metric | Formula | Unit |
+|--------|---------|------|
+| `availability_pct` | `(1 - total_downtime / horizon) * 100` | % |
+| `total_downtime_hr` | merged sum of `(recover_ts - start_ts)` for severity >= high | hours |
+| `mean_mttd_min` | `avg(mttd_sec) / 60` across all incidents | minutes |
+| `mean_mttr_min` | `avg(mttr_sec) / 60` across all incidents | minutes |
+| `incidents_total` | count of all incidents | -- |
 
-Де для кожного інциденту:
+### Incident timing (set by the correlator)
 
-```
-mttd_sec = detect_ts - start_ts
-```
+For each incident the correlator computes three timestamps and two durations:
 
-- `start_ts` -- timestamp першої зловмисної події.
-- `detect_ts` -- timestamp, коли було піднято алерт (= start_ts + MTTD).
+| Field | Meaning |
+|-------|---------|
+| `start_ts` | Timestamp of the first event that triggered the alert group |
+| `detect_ts` | `start_ts + MTTD` (simulated detection latency) |
+| `recover_ts` | `detect_ts + MTTR` (simulated recovery time) |
+| `mttd_sec` | `base_mttd * mttd_multiplier` (seconds) |
+| `mttr_sec` | `base_mttr * mttr_multiplier` (seconds) |
 
-### Mean Time To Recover (MTTR)
+`mttd_multiplier` and `mttr_multiplier` come from the active policy (see [[Policies]]).
 
-```
-mean_mttr_min = avg(mttr_sec для всіх інцидентів) / 60
-```
+## Horizon
 
-Де для кожного інциденту:
+The analysis horizon (`horizon_sec`) is the total time window over which availability is calculated. It is typically set to the duration covered by the event dataset (e.g. `--horizon-days 1` = 86400 seconds). When `horizon_sec` is zero, availability defaults to 100%.
 
-```
-mttr_sec = recover_ts - detect_ts
-```
+## Interval merging
 
-- `detect_ts` -- момент детекції.
-- `recover_ts` -- момент відновлення (= detect_ts + MTTR).
-
-### Impact Score
-
-```
-impact_score = severity_weight * confidence * impact_multiplier
-```
-
-Ваги severity:
-
-| Severity | Вага |
-|----------|------|
-| low | 0.2 |
-| medium | 0.4 |
-| high | 0.7 |
-| critical | 1.0 |
-
-`impact_multiplier` береться з активної політики (div. Policies).
-
-## Визначення downtime
-
-Downtime визначається через інциденти з severity `high` або `critical`:
-
-1. Для кожного такого інциденту будується інтервал `[start_ts, recover_ts]`.
-2. Інтервали сортуються за `start_ts`.
-3. Інтервали, що перетинаються, зливаються (merge overlapping intervals).
-4. Сумарний downtime = сума тривалостей об'єднаних інтервалів.
-
-Це гарантує, що одночасні інциденти на різних компонентах не подвоюють рахунок downtime.
-
-## Як читати results.csv
-
-Файл `out/results.csv` містить один рядок на політику. Колонки:
+If two high/critical incidents overlap in time, their `[start_ts, recover_ts)` intervals are merged into one continuous block:
 
 ```
-policy,availability_pct,total_downtime_hr,mean_mttd_min,mean_mttr_min,incidents_total,incidents_critical,incidents_high,incidents_medium,incidents_low,by_credential_attack,by_availability_attack,by_integrity_attack,by_outage
+INC-001:  |-------|
+INC-002:      |---------|
+merged:   |-------------|
 ```
 
-Приклад:
+This prevents double-counting of the same downtime period.
 
-```csv
-policy,availability_pct,total_downtime_hr,mean_mttd_min,mean_mttr_min,incidents_total,incidents_critical,incidents_high,incidents_medium,incidents_low,by_credential_attack,by_availability_attack,by_integrity_attack,by_outage
-minimal,96.50,1.2600,3.25,12.50,8,3,2,2,1,2,2,2,2
-baseline,98.75,0.4500,1.00,4.20,6,2,2,1,1,1,2,2,1
-standard,99.85,0.0540,0.30,1.30,5,1,1,2,1,1,1,2,1
-```
+## Timestamps and timezones
 
-Інтерпретація:
-- `availability_pct` ближче до 100 = менше downtime.
-- `mean_mttd_min` менше = швидша детекція.
-- `mean_mttr_min` менше = швидше відновлення.
-- `incidents_critical` + `incidents_high` = найбільш впливові інциденти.
+All timestamps stored in CSV and JSONL files use **UTC** (ISO-8601 with `Z` or `+00:00` suffix). No conversion to local time occurs during metrics computation.
 
-## Як читати incidents.csv
-
-Файл `out/incidents.csv` містить усі інциденти по всіх політиках. Колонки:
-
-```
-incident_id,policy,threat_type,severity,component,event_count,start_ts,detect_ts,recover_ts,mttd_sec,mttr_sec,impact_score,description,response_action
-```
-
-Ключові поля:
-
-| Колонка | Опис |
-|---------|------|
-| `incident_id` | Унікальний ID, напр. `INC-001`. |
-| `policy` | Яка політика була застосована. |
-| `threat_type` | Тип загрози (credential_attack, availability_attack, integrity_attack, outage). |
-| `severity` | Ескальований severity. |
-| `component` | Уражений компонент(и), через крапку з комою. |
-| `start_ts` | Початок (перша зловмисна подія). |
-| `detect_ts` | Момент детекції. |
-| `recover_ts` | Момент відновлення. |
-| `mttd_sec` | MTTD у секундах. |
-| `mttr_sec` | MTTR у секундах. |
-| `impact_score` | 0.0--1.0, обчислений з severity, confidence та policy multiplier. |
-| `response_action` | Рекомендована дія. |
-
-## Агрегація по PolicyMetrics
-
-Dataclass `PolicyMetrics` також підраховує:
-
-- `incidents_by_severity` -- dict severity -> кількість.
-- `incidents_by_threat` -- dict threat_type -> кількість.
-
-Ці дані використовуються для стовпчикових діаграм у Dashboard та у текстовому звіті.
+The dashboard converts timestamps to the user-selected display timezone (default: `Europe/Kyiv`) **only for chart rendering and table display**. The timezone selector is in the sidebar. This conversion is purely cosmetic and does not affect any computed metric value.

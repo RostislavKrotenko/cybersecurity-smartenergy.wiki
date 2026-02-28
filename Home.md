@@ -1,36 +1,33 @@
 # SmartEnergy Cyber-Resilience Analyzer
 
-SmartEnergy Cyber-Resilience Analyzer -- це прототип платформи для оцінки кіберстійкості інфраструктури розумних енергомереж. Система емулює реалістичний мережевий трафік та сценарії атак на модельну smart energy grid, а потім аналізує отриманий потік подій за допомогою конфігурованих правил детекції та безпекових політик. Три рівні політик (minimal, baseline, standard) порівнюються паралельно, щоб кількісно оцінити вплив таких засобів захисту як MFA, rate limiting, RBAC та мережева сегментація на час детекції та відновлення. Основний pipeline: Emulator генерує події, Analyzer детектує загрози та корелює їх в інциденти, Dashboard візуалізує результати. Опціональний модуль Normalizer конвертує сирі гетерогенні логи у уніфікований формат Event Contract перед аналізом. Проєкт упакований з Docker Compose для запуску однією командою як у batch, так і в live streaming режимі.
+System for modelling cyber-attacks on smart energy grid components and evaluating security policy effectiveness.
 
-## Вихідні артефакти (out/)
+## Architecture
 
-| Файл | Опис |
-|------|------|
-| `out/results.csv` | Один рядок на політику з агрегованими метриками: availability, downtime, MTTD, MTTR, кількість інцидентів. |
-| `out/incidents.csv` | Всі інциденти по всіх політиках з таймінгами, severity та response actions. |
-| `out/report.txt` | Людиночитабельний звіт з порівнянням політик та рейтингом ефективних контролів. |
-| `out/report.html` | Самодостатній HTML-звіт з тими ж даними. |
-| `out/plots/availability.png` | Стовпчикова діаграма порівняння availability між політиками. |
-| `out/plots/downtime.png` | Стовпчикова діаграма порівняння downtime між політиками. |
-| `out/plots/mttd_mttr.png` | Групована діаграма середніх MTTD та MTTR по політиках. |
+The platform consists of four modules:
 
-## Dashboard (Streamlit UI)
+| Module | Purpose |
+|--------|---------|
+| **Emulator** | Generates synthetic security events (brute-force, DDoS, telemetry spoofing, outages) |
+| **Normalizer** | Converts raw logs into a unified normalised format |
+| **Analyzer** | Threat detection, alert correlation into incidents, resilience metrics (Availability, MTTD, MTTR) |
+| **Dashboard** | Streamlit UI with real-time charts and tables |
 
-Streamlit-дашборд на порту 8501 надає:
+### Data flow
 
-- KPI-картки по кожній політиці (availability, downtime, MTTD, MTTR).
-- Інтерактивні стовпчикові діаграми availability та downtime.
-- Таблицю інцидентів з фільтрацією за політикою, severity, threat type.
-- Підтримку автооновлення у live-режимі.
+```
+Emulator -> Normalizer -> Analyzer (Detector -> Correlator -> Metrics) -> Reporter / Dashboard
+```
 
-## Сторінки Wiki
+Events are generated in UTC, normalised, and analysed per policy. The dashboard converts timestamps to the user-selected display timezone for rendering only.
 
-- Architecture -- потік даних, модулі, високорівнева архітектура.
-- Event-Contract -- повна схема подій, формати CSV та JSONL, валідація.
-- Policies -- політики minimal / baseline / standard та їхні мультиплікатори.
-- Scenarios -- п'ять сценаріїв атак та відмов, що емулюються системою.
-- Detection-Rules -- параметри правил, пороги та як додати нове правило.
-- Normalizer -- парсинг сирих логів, профілі маппінгу, карантин.
-- Metrics -- формули для availability, downtime, MTTD, MTTR, impact.
-- Running -- команди запуску через Docker та локально.
-- Development -- структура репозиторію, тести, лінтинг, правила контрибуції.
+### Security controls -- modelling note
+
+All security controls referenced in this project (MFA, RBAC, rate limiting, network segmentation, etc.) are **modelled through detection parameters and impact coefficients** defined in `policies.yaml`. The prototype does not integrate with a real IAM provider, MFA service, or firewall. Each control's effect is expressed as a set of multipliers (`mttd_multiplier`, `mttr_multiplier`, `prob_multiplier`, `impact_multiplier`, `threshold_multiplier`, `window_multiplier`) that alter detection sensitivity and incident timing. See [[Policies]] for details.
+
+## Pages
+
+- [[Metrics]] -- resilience metrics definitions and formulas
+- [[Event-Contract]] -- normalised event schema and timestamp conventions
+- [[Policies]] -- security policy model and control multipliers
+- [[Running]] -- how to start the system locally and in Docker
