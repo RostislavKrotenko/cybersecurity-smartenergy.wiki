@@ -1,67 +1,105 @@
-# Policies
+# Політики безпеки
 
-Security policies are defined in `config/policies.yaml`. Each policy represents a different level of protection and is evaluated independently by the analyzer to compare resilience outcomes.
+Політики безпеки визначені у `config/policies.yaml`. Кожна політика представляє різний рівень захисту і оцінюється незалежно аналізатором для порівняння результатів стійкості.
 
-## Available policies
+## Доступні політики
 
-| Policy | Description |
-|--------|-------------|
-| `minimal` | Logging and basic monitoring only. No MFA, rate limiting, segmentation, or backup. Worst-case scenario. |
-| `baseline` | Moderate protection: MFA enabled (soft thresholds), partial rate limiting, basic RBAC, infrequent backups, two-zone segmentation. |
-| `standard` | Full protection: strict MFA, strict RBAC, automatic rate limiting with IP blocking, near-real-time monitoring, frequent backups with fast rollback, three-zone segmentation with micro-segmentation. |
+| Політика | Опис |
+|----------|------|
+| `minimal` | Лише логування та базовий моніторинг. Без MFA, rate limiting, сегментації чи backup. Найгірший сценарій. |
+| `baseline` | Помірний захист: MFA увімкнено (м'які пороги), частковий rate limiting, базовий RBAC, нечасті backup, двозонна сегментація. |
+| `standard` | Повний захист: строгий MFA, строгий RBAC, автоматичний rate limiting з блокуванням IP, моніторинг в реальному часі, часті backup зі швидким rollback, тризонна сегментація з мікросегментацією. |
 
-## Modelling note
+## Примітка щодо моделювання
 
-All security controls listed in the policies -- including MFA, RBAC, rate limiting, network segmentation, and backup -- are **modelled through numerical parameters** (multipliers and coefficients). The prototype does not integrate with a real IAM provider, MFA service, or firewall appliance. Instead, each control's presence or absence adjusts the following multipliers per threat type:
+Усі безпекові контролі, перелічені у політиках — включаючи MFA, RBAC, rate limiting, network segmentation та backup — **моделюються через числові параметри** (мультиплікатори та коефіцієнти). Прототип не інтегрується з реальним IAM-провайдером, MFA-сервісом чи файрволом. Натомість присутність або відсутність кожного контролю коригує наступні мультиплікатори по типу загрози:
 
-| Multiplier | Effect |
-|------------|--------|
-| `mttd_multiplier` | Scales the base Mean-Time-To-Detect. Lower value = faster detection. |
-| `mttr_multiplier` | Scales the base Mean-Time-To-Recover. Lower value = faster recovery. |
-| `prob_multiplier` | Scales the probability of a successful attack. Lower value = harder to exploit. |
-| `impact_multiplier` | Scales the blast radius / damage score. Lower value = less damage on success. |
-| `threshold_multiplier` | Scales detection rule thresholds. Lower value = more sensitive rules. |
-| `window_multiplier` | Scales detection rule time windows. Higher value = broader event aggregation. |
+| Мультиплікатор | Ефект |
+|----------------|-------|
+| `mttd_multiplier` | Масштабує базовий Mean-Time-To-Detect. Менше значення = швидша детекція. |
+| `mttr_multiplier` | Масштабує базовий Mean-Time-To-Recover. Менше значення = швидше відновлення. |
+| `prob_multiplier` | Масштабує ймовірність успішної атаки. Менше значення = складніше експлуатувати. |
+| `impact_multiplier` | Масштабує blast radius / оцінку шкоди. Менше значення = менше шкоди при успіху. |
+| `threshold_multiplier` | Масштабує пороги правил детекції. Менше значення = чутливіші правила. |
+| `window_multiplier` | Масштабує часові вікна правил детекції. Більше значення = ширша агрегація подій. |
 
-For example, in the `minimal` policy the `credential_attack.mttd_multiplier` is `2.5`, meaning brute-force detection takes 2.5x longer than baseline. In the `standard` policy the same multiplier is `0.3`, reflecting near-real-time detection enabled by strict MFA and alerting.
+Наприклад, у політиці `minimal` `credential_attack.mttd_multiplier` дорівнює `2.5`, тобто детекція brute-force займає у 2.5 рази більше часу ніж baseline. У політиці `standard` той самий мультиплікатор дорівнює `0.3`, що відображає детекцію в реальному часі завдяки строгому MFA та алертингу.
 
-## Policy structure
+## Структура політики
 
-Each policy entry in `policies.yaml` contains three sections:
+Кожен запис політики у `policies.yaml` містить три секції:
 
 ### controls
 
-A dictionary of named controls with `enabled` flag and optional parameters. These describe **what** is active in the policy. The analyzer does not enforce controls directly; they serve as documentation and input for the multiplier values.
+Словник іменованих контролів з прапорцем `enabled` та опціональними параметрами. Вони описують **що** активно у політиці. Аналізатор не застосовує контролі безпосередньо; вони слугують документацією та вхідними даними для значень мультиплікаторів.
 
-Example (standard):
+Приклад (standard):
 
 ```yaml
 mfa:
   enabled: true
   max_attempts: 3
   lockout_sec: 600
+rbac:
+  enabled: true
+  roles: [operator, admin, readonly]
+rate_limiting:
+  enabled: true
+  requests_per_sec: 100
+  auto_block: true
+monitoring:
+  enabled: true
+  alert_latency_sec: 2
+backup:
+  enabled: true
+  interval_sec: 300
+  auto_rollback: true
+segmentation:
+  enabled: true
+  zones: [scada, corporate, dmz]
+  micro_segmentation: true
 ```
 
 ### modifiers
 
-A dictionary keyed by `threat_type` (`credential_attack`, `availability_attack`, `integrity_attack`, `outage`). Each entry contains the six multipliers listed above.
+Словник з ключами по `threat_type` (`credential_attack`, `availability_attack`, `integrity_attack`, `outage`). Кожен запис містить шість мультиплікаторів, перелічених вище.
 
-### How the analyzer uses modifiers
+Приклад (standard для credential_attack):
 
-The `PolicyEngine` (`src/analyzer/policy_engine.py`) loads the active policy and passes its modifiers to the correlator and detector:
+```yaml
+credential_attack:
+  prob_multiplier: 0.3
+  impact_multiplier: 0.5
+  mttd_multiplier: 0.3
+  mttr_multiplier: 0.4
+  threshold_multiplier: 0.6
+  window_multiplier: 1.5
+```
 
-1. Detection rules have their `threshold` and `window` scaled by the policy's multipliers.
-2. The correlator computes incident timing: `MTTD = base_mttd * mttd_multiplier` and `MTTR = base_mttr * mttr_multiplier`.
-3. The impact score is scaled: `impact = base_impact * avg_confidence * impact_multiplier`.
+### Як аналізатор використовує modifiers
 
-See [[Metrics]] for how these values feed into availability and downtime calculations.
+`PolicyEngine` (`src/analyzer/policy_engine.py`) завантажує активну політику та передає її мультиплікатори корелятору та детектору:
 
-## Ranking
+1. Правила детекції мають свої `threshold` та `window`, масштабовані мультиплікаторами політики.
+2. Корелятор обчислює тайминг інциденту: `MTTD = base_mttd * mttd_multiplier` та `MTTR = base_mttr * mttr_multiplier`.
+3. Оцінка впливу масштабується: `impact = base_impact * avg_confidence * impact_multiplier`.
 
-`policy_engine.rank_controls()` ranks policies by an effectiveness score:
+Дивись [[Metrics]] для того, як ці значення впливають на розрахунки availability та downtime.
+
+## Порівняння політик
+
+| Політика | MTTD mult | MTTR mult | Опис |
+|----------|-----------|-----------|------|
+| `minimal` | 1.5-3.0x | 2.0-5.0x | Повільна детекція, довге відновлення |
+| `baseline` | 1.0x | 1.0x | Базовий рівень (референс) |
+| `standard` | 0.3-0.5x | 0.2-0.5x | Швидка детекція, автоматичне відновлення |
+
+## Ранжування
+
+`policy_engine.rank_controls()` ранжує політики за показником ефективності:
 
 ```
 effectiveness = 1 - (avg_mttd_multiplier + avg_mttr_multiplier) / 2
 ```
 
-Higher effectiveness means the policy reduces detection and recovery times more aggressively. The report (`docs/examples/report.txt`) includes a "Top 3 Most Effective Control Sets" section based on this ranking.
+Вища ефективність означає, що політика більш агресивно скорочує час детекції та відновлення. Звіт (`docs/examples/report.txt`) включає секцію "Top 3 Most Effective Control Sets" на основі цього ранжування.

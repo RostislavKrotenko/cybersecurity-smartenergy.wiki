@@ -1,33 +1,50 @@
 # SmartEnergy Cyber-Resilience Analyzer
 
-System for modelling cyber-attacks on smart energy grid components and evaluating security policy effectiveness.
+Система моделювання кібератак на компоненти розумних енергомереж та оцінки ефективності політик безпеки.
 
-## Architecture
+## Архітектура
 
-The platform consists of four modules:
+Платформа складається з чотирьох модулів:
 
-| Module | Purpose |
-|--------|---------|
-| **Emulator** | Generates synthetic security events (brute-force, DDoS, telemetry spoofing, outages) |
-| **Normalizer** | Converts raw logs into a unified normalised format |
-| **Analyzer** | Threat detection, alert correlation into incidents, resilience metrics (Availability, MTTD, MTTR) |
-| **Dashboard** | Streamlit UI with real-time charts and tables |
+| Модуль | Призначення |
+|--------|-------------|
+| **Emulator** | Генерує синтетичні події безпеки (brute-force, DDoS, telemetry spoofing, outages) |
+| **Normalizer** | Конвертує сирі логи у єдиний нормалізований формат |
+| **Analyzer** | Детекція загроз, кореляція алертів у інциденти, метрики стійкості (Availability, MTTD, MTTR) |
+| **Dashboard** | Streamlit UI з графіками та таблицями в реальному часі |
 
-### Data flow
+### Потік даних
 
 ```
 Emulator -> Normalizer -> Analyzer (Detector -> Correlator -> Metrics) -> Reporter / Dashboard
 ```
 
-Events are generated in UTC, normalised, and analysed per policy. The dashboard converts timestamps to the user-selected display timezone for rendering only.
+Події генеруються у UTC, нормалізуються та аналізуються по кожній політиці. Дашборд конвертує timestamps у вибраний користувачем часовий пояс лише для відображення.
 
-### Security controls -- modelling note
+### Моделювання безпекових контролів
 
-All security controls referenced in this project (MFA, RBAC, rate limiting, network segmentation, etc.) are **modelled through detection parameters and impact coefficients** defined in `policies.yaml`. The prototype does not integrate with a real IAM provider, MFA service, or firewall. Each control's effect is expressed as a set of multipliers (`mttd_multiplier`, `mttr_multiplier`, `prob_multiplier`, `impact_multiplier`, `threshold_multiplier`, `window_multiplier`) that alter detection sensitivity and incident timing. See [[Policies]] for details.
+Усі безпекові контролі, що згадуються у проєкті (MFA, RBAC, rate limiting, network segmentation тощо), **моделюються через параметри детекції та коефіцієнти впливу**, визначені у `policies.yaml`. Прототип не інтегрується з реальним IAM-провайдером, MFA-сервісом чи файрволом. Ефект кожного контролю виражається набором мультиплікаторів (`mttd_multiplier`, `mttr_multiplier`, `prob_multiplier`, `impact_multiplier`, `threshold_multiplier`, `window_multiplier`), що змінюють чутливість детекції та тайминг інцидентів. Детальніше — на сторінці [[Policies]].
 
-## Pages
+## Сторінки
 
-- [[Metrics]] -- resilience metrics definitions and formulas
-- [[Event-Contract]] -- normalised event schema and timestamp conventions
-- [[Policies]] -- security policy model and control multipliers
-- [[Running]] -- how to start the system locally and in Docker
+- [[Architecture]] -- детальна архітектура системи
+- [[Scenarios]] -- сценарії атак та фоновий трафік
+- [[Detection-Rules]] -- правила детекції та їх параметри
+- [[Policies]] -- моделі політик безпеки та мультиплікатори
+- [[Metrics]] -- визначення метрик стійкості та формули
+- [[Event-Contract]] -- схема нормалізованих подій та конвенції timestamps
+- [[Normalizer]] -- парсинг сирих логів
+- [[Running]] -- запуск системи локально та у Docker
+- [[Development]] -- розробка та тестування
+
+## Швидкий старт
+
+```bash
+# Локальний демо-режим
+make demo-local
+
+# Docker live-режим (рекомендовано)
+docker compose --profile live_direct up --build
+```
+
+Дашборд: http://localhost:8501

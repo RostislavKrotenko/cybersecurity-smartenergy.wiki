@@ -1,11 +1,11 @@
-# Running
+# Запуск
 
-## Prerequisites
+## Передумови
 
 - Python 3.11+
-- Docker and Docker Compose (for containerised mode)
+- Docker та Docker Compose (для контейнеризованого режиму)
 
-## Local setup
+## Локальне налаштування
 
 ```bash
 git clone https://github.com/RostislavKrotenko/cybersecurity-smartenergy.git
@@ -16,74 +16,85 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-## Batch mode (Make)
+## Batch-режим (Make)
 
 ```bash
 make demo-local
 ```
 
-Or step by step:
+Або покроково:
 
 ```bash
-make generate    # Emulate events -> data/events.csv
-make analyze     # Analyze -> out/results.csv, out/incidents.csv
-make ui          # Dashboard -> http://localhost:8501
+make generate    # Емуляція подій -> data/events.csv
+make analyze     # Аналіз -> out/results.csv, out/incidents.csv
+make ui          # Дашборд -> http://localhost:8501
 ```
 
-## Live mode (without Docker)
+## Live-режим (без Docker)
 
 ```bash
 make demo-live
 ```
 
-The emulator continuously generates events, the analyzer processes them in real time, and the dashboard auto-refreshes.
+Emulator безперервно генерує події, analyzer обробляє їх у реальному часі, а дашборд автоматично оновлюється.
 
-## Docker Compose (recommended)
+## Docker Compose (рекомендовано)
 
 ```bash
-# Live mode
-docker compose --profile live up --build
+# Live-режим (direct)
+docker compose --profile live_direct up --build
 
-# Batch mode
+# Live-режим (з нормалізацією)
+docker compose --profile live_normalized up --build
+
+# Batch-режим
 make demo
 ```
 
-Dashboard: http://localhost:8501
+Дашборд: http://localhost:8501
 
-## Testing
+## Docker профілі
+
+| Профіль | Опис | Сервіси |
+|---------|------|---------|
+| `demo` | Пакетний режим (one-shot) | emulator, analyzer, ui |
+| `live_direct` | Live без normalizer | postgres, db-writer, network-sim, emulator-live, analyzer-live, ui-live |
+| `live_normalized` | Live з normalizer | все з live_direct + normalizer-live |
+
+## Тестування
 
 ```bash
-make test        # Run tests
-make test-cov    # Tests with coverage
-make lint        # Code quality (ruff)
+make test        # Запуск тестів
+make test-cov    # Тести з покриттям
+make lint        # Якість коду (ruff)
 ```
 
-## Timestamps and display timezone
+## Timestamps та часовий пояс відображення
 
-All data files (`data/events.csv`, `data/live/events.jsonl`, `out/incidents.csv`, `out/results.csv`) store timestamps in **UTC**.
+Усі data-файли (`data/events.csv`, `data/live/events.jsonl`, `out/incidents.csv`, `out/results.csv`) зберігають timestamps у **UTC**.
 
-The dashboard sidebar contains a **Display timezone** selector (default: `Europe/Kyiv`). When a timezone other than UTC is selected, the UI converts timestamps for chart axes and table columns before rendering. This conversion happens exclusively in the Streamlit frontend (`src/dashboard/ui/charts.py` and `src/dashboard/data_access.py`); no backend module performs timezone conversion.
+Бічна панель дашборду містить селектор **Часовий пояс відображення** (за замовчуванням: `Europe/Kyiv`). Коли вибрано часовий пояс, відмінний від UTC, UI конвертує timestamps для осей графіків та колонок таблиць перед рендерингом. Ця конвертація відбувається виключно у Streamlit frontend (`src/dashboard/ui/charts.py` та `src/dashboard/data_access.py`); жоден backend-модуль не виконує конвертацію часових поясів.
 
-If you observe timestamps that look shifted, verify the sidebar timezone selector. The raw data is always UTC.
+Якщо ви спостерігаєте зсунуті timestamps, перевірте селектор часового поясу у бічній панелі. Сирі дані завжди у UTC.
 
-## Demo High-Rate profile
+## Demo High-Rate профіль
 
-The `demo_high_rate` profile generates approximately 3--6 incidents per minute. This is the default profile when running via Docker Compose.
+Профіль `demo_high_rate` генерує приблизно 3--6 інцидентів на хвилину. Це профіль за замовчуванням при запуску через Docker Compose.
 
-### Emulator CLI parameters
+### Параметри CLI Emulator
 
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `--profile demo_high_rate` | `default` | Activates the high-rate event stream |
-| `--live-interval-ms` | `250` | Interval between ticks (ms) |
-| `--attack-every-sec` | `10` | Seconds between burst injections |
-| `--background-events-per-tick` | `20` | Background events per tick |
-| `--max-file-mb` | `50` | File rotation threshold (MB) |
+| Параметр | За замовч. | Опис |
+|----------|------------|------|
+| `--profile demo_high_rate` | `default` | Активує high-rate потік подій |
+| `--live-interval-ms` | `250` | Інтервал між тіками (мс) |
+| `--attack-every-sec` | `10` | Секунди між burst-ін'єкціями |
+| `--background-events-per-tick` | `20` | Фонові події на тік |
+| `--max-file-mb` | `50` | Поріг ротації файлу (МБ) |
 
-### Manual launch (without Docker)
+### Ручний запуск (без Docker)
 
 ```bash
-# Terminal 1 -- emulator
+# Термінал 1 -- emulator
 python -m src.emulator \
   --live \
   --profile demo_high_rate \
@@ -95,7 +106,7 @@ python -m src.emulator \
   --raw-log-dir logs/live \
   --csv-out data/live/events.csv
 
-# Terminal 2 -- analyzer (watch mode)
+# Термінал 2 -- analyzer (watch mode)
 python -m src.analyzer \
   --input data/live/events.jsonl \
   --watch \
@@ -103,6 +114,22 @@ python -m src.analyzer \
   --out-dir out \
   --policies all
 
-# Terminal 3 -- dashboard (auto-refresh 3 sec)
+# Термінал 3 -- dashboard (auto-refresh 3 сек)
 SMARTENERGY_LIVE_MODE=1 streamlit run src/dashboard/app.py
+```
+
+## Closed-Loop режим
+
+У live-режимах система працює як closed-loop:
+
+1. **Emulator** генерує події та читає `actions.jsonl`
+2. **Analyzer** детектує загрози та записує відповіді у `actions.jsonl`
+3. **WorldState** у Emulator застосовує дії (rate limiting, isolation, block)
+4. Результат записується у `actions_applied.jsonl`
+
+```
+Emulator --events.jsonl--> Analyzer
+    ^                          |
+    |                          v
+    +<--actions.jsonl----------+
 ```
