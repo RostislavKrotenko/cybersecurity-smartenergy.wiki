@@ -1,111 +1,68 @@
 # Архітектура
 
-## Потік даних
+## Високорівневий потік
 
-```
-Emulator ──> data/events.csv (.jsonl)
-                │
-                ▼
-          [Normalizer]  (опціонально: сирі логи → Event Contract)
-                │
-                ▼
-           Analyzer
-           ├── Detector     (події → алерти)
-           ├── Correlator   (алерти → інциденти)
-           ├── PolicyEngine (застосування мультиплікаторів політик)
-           ├── Metrics      (інциденти → availability / downtime / MTTD / MTTR)
-           └── Reporter     (запис CSV, TXT, HTML, PNG)
-                │
-                ▼
-            out/*
-            ├── results.csv
-            ├── incidents.csv
-            ├── report.txt
-            ├── report.html
-            └── plots/
-                │
-                ▼
-           Dashboard (Streamlit, порт 8501)
+```text
+Emulator -> (raw logs) -> Normalizer -> Analyzer -> out/*.csv -> Dashboard
+          \-> data/live/events.jsonl ------^ (state-stream у live_normalized)
+
+Analyzer -> data/live/actions.jsonl -> Executors (db_writer/network_sim/emulator world)
+         <- data/live/actions_applied.jsonl (ACK)
 ```
 
-У **batch-режимі** Emulator записує CSV-файл одноразово, Analyzer обробляє його, а Dashboard читає результати з `out/`.
+## Основні модулі
 
-У **live-режимі** Emulator безперервно стрімить події як JSONL у `data/live/events.jsonl`, Analyzer хвостить файл у watch-режимі та перераховує результати при кожному циклі опитування, а Dashboard автоматично оновлюється.
+| Модуль | Призначення |
+|---|---|
+| Emulator | Генерація фонового та атакуючого трафіку, closed-loop застосування частини дій |
+| Normalizer | Парсинг сирих логів у Event Contract (`normalized.jsonl`) |
+| Analyzer | Детекція, кореляція, метрики, playbook-рішення, ACK-підтвердження |
+| Dashboard | Live-візуалізація KPI, інцидентів, дій і станів компонентів |
 
-## Event Contract (коротко)
+## Live профілі
 
-Всі модулі обмінюються даними через єдиний канонічний формат подій, визначений у `src/contracts/event.py`. Подія має 12 полів (7 обов'язкових, 5 опціональних). Підтримувані серіалізації: CSV з фіксованим порядком колонок та JSONL (один JSON-об'єкт на рядок). Повний опис -- на сторінці Event-Contract.
+1. `live_direct`
+- Analyzer читає `data/live/events.jsonl` без Normalizer.
 
-## Модулі
+2. `live_normalized`
+- Normalizer читає `logs/live/*.log` -> пише `data/live/normalized.jsonl`.
+- Analyzer детектить по `normalized.jsonl`.
+- Analyzer паралельно читає `events.jsonl` як state-stream.
 
-### Emulator (`src/emulator/`)
+## Closed-loop виконавці
 
-Генерує синтетичні потоки подій SmartEnergy. Читає `config/components.yaml` (топологія інфраструктури) та `config/scenarios.yaml` (фоновий трафік і визначення атак). Підтримує batch (CSV/JSONL) та live (нескінченний JSONL-стрім) режими. Детерміновані результати через `--seed`.
+1. `db_writer`
+- Обробляє `backup_db`, `restore_db`, `corrupt_db`.
+- Пише ACK у `actions_applied.jsonl`.
 
-Ключові файли:
+2. `network_sim`
+- Обробляє `degrade_network`, `reset_network`.
+- Пише ACK і state events (`network_degraded`, `network_reset_applied`).
 
-| Файл | Відповідальність |
-|------|-----------------|
-| `engine.py` | Оркеструє фонові генератори та ін'єкцію сценаріїв атак. |
-| `devices.py` | Будує індекс пристроїв з `components.yaml`. |
-| `noise.py` | Фонові генератори: телеметрія, доступ, авторизація, стан системи. |
-| `scenarios/*.py` | По одному класу на сценарій атаки (brute force, DDoS, spoofing, unauthorized cmd, outage). |
-| `cli.py` | Argparse CLI з `--seed`, `--days`, `--live`, `--format` тощо. |
+3. Emulator world
+- Обробляє `enable_rate_limit`, `isolate_component`, `block_actor`, інші soft-action стани.
 
-### Normalizer (`src/normalizer/`)
+## Стійкість пайплайна дій
 
-Конвертує гетерогенні сирі лог-файли у уніфікований Event Contract CSV. Використовує regex-профілі з `config/mapping.yaml` для парсингу різних форматів логів (API gateway, syslog, edge-пристрої). Рядки, що не вдалося розпарсити, потрапляють у карантинний CSV.
+У `analyzer.pipeline` для watch-режиму є:
 
-| Файл | Відповідальність |
-|------|-----------------|
-| `parser.py` | Компілює профілі маппінгу, парсить окремі рядки. |
-| `filters.py` | Постпарсинг: дедуплікація та валідація. |
-| `pipeline.py` | Оркеструє glob, парсинг, дедуплікацію, запис. |
-| `cli.py` | CLI з `--inputs`, `--mapping`, `--out`, `--quarantine`, `--timezone`. |
+1. cooldown/throttle для дублюючих actions;
+2. lock для `restore_db` (новий restore не емітиться, поки попередній unresolved).
 
-### Analyzer (`src/analyzer/`)
+Це запобігає action-storm і лавині `restore_failed`.
 
-Аналітичний движок. Приймає події (CSV або JSONL), запускає правила детекції, корелює алерти в інциденти, обчислює метрики стійкості по кожній політиці та записує результати.
+## Основні файли артефактів
 
-| Файл | Відповідальність |
-|------|-----------------|
-| `detector.py` | Детекція на базі правил: потік подій → алерти. Підтримує brute force, DDoS, telemetry spoofing, unauthorized command та outage. |
-| `correlator.py` | Групує алерти в інциденти за correlation ID або за часовим вікном + компонент + threat type. |
-| `policy_engine.py` | Завантажує `policies.yaml`, надає мультиплікатори по threat_type для порогів, вікон, MTTD, MTTR, impact. |
-| `metrics.py` | Обчислює availability, downtime (злиття інтервалів для severity >= high), середні MTTD, MTTR. |
-| `reporter.py` | Записує `results.csv`, `incidents.csv`, `report.txt`, `report.html`, PNG-графіки. |
-| `pipeline.py` | Оркеструє повний flow. Підтримує batch та watch режим. |
-| `cli.py` | CLI з `--input`, `--policies`, `--watch`, `--horizon-days`. |
+- `data/live/events.jsonl`
+- `data/live/normalized.jsonl`
+- `data/live/actions.jsonl`
+- `data/live/actions_applied.jsonl`
+- `out/incidents.csv`
+- `out/results.csv`
+- `out/actions.csv`
+- `out/state.csv`
 
-### Contracts (`src/contracts/`)
+## Час
 
-Data-класи, спільні для всіх модулів.
-
-| Файл | Вміст |
-|------|-------|
-| `event.py` | Dataclass `Event`, `CSV_COLUMNS`, методи серіалізації. |
-| `alert.py` | Dataclass `Alert`, що генерується Detector. |
-| `incident.py` | Dataclass `Incident` з MTTD/MTTR/impact_score, CSV-серіалізація. |
-| `enums.py` | Перелічення `Severity`, `Component`, `EventType`. |
-
-### Dashboard (`src/dashboard/`)
-
-Streamlit веб-додаток. Читає `out/results.csv` та `out/incidents.csv`, відображає KPI-картки, стовпчикові діаграми (availability, downtime, MTTD/MTTR) та таблицю інцидентів з фільтрацією. Кастомна тема через `styles/theme.css`.
-
-### Shared (`src/shared/`)
-
-| Файл | Відповідальність |
-|------|-----------------|
-| `config_loader.py` | Допоміжний завантажувач YAML. |
-| `logger.py` | Централізоване налаштування логування. |
-| `seed.py` | Утиліта керування seed. |
-
-## Конфігураційні файли (`config/`)
-
-| Файл | Призначення |
-|------|-------------|
-| `components.yaml` | Топологія інфраструктури: edge, api, db, ui, collector, inverter, network. Інстанси, IP, зони. |
-| `scenarios.yaml` | Параметри фонового трафіку та визначення 5 сценаріїв атак. |
-| `rules.yaml` | Правила детекції з вікнами, порогами, межами, підправилами. |
-| `policies.yaml` | Три профілі безпекових політик з мультиплікаторами по threat_type. |
-| `mapping.yaml` | Профілі парсингу Normalizer для різних форматів логів. |
+- Зберігання: UTC.
+- Dashboard може конвертувати у локальний timezone лише для відображення.
