@@ -1,10 +1,15 @@
 # Event Contract
 
+<<<<<<< HEAD
 Усі модулі SmartEnergy обмінюються даними через єдину нормалізовану схему подій, визначену у `src/contracts/event.py`.
+=======
+Усі модулі обмінюються подіями через єдиний нормалізований контракт (`Event`).
+>>>>>>> ab3854e (docs(wiki): оновити core-сторінки українською за актуальним кодом)
 
 ## Поля події
 
 | Поле | Тип | Обов'язкове | Опис |
+<<<<<<< HEAD
 |------|-----|-------------|------|
 | `timestamp` | string | так | ISO-8601 datetime у **UTC** (має закінчуватися на `Z` або `+00:00`) |
 | `source` | string | так | Ідентифікатор пристрою або сервісу-джерела (напр. `api-gw-01`) |
@@ -96,3 +101,60 @@ class Incident:
     description: str    # текстовий опис
     response_action: str # рекомендована дія
 ```
+=======
+|---|---|---|---|
+| `timestamp` | string | так | ISO-8601 UTC (`...Z`) |
+| `source` | string | так | Джерело (host/device/service) |
+| `component` | string | так | Логічний компонент (`gateway`, `api`, `auth`, `db`, `network`, `edge`, ...) |
+| `event` | string | так | Тип події |
+| `key` | string | так | Ключ метрики/повідомлення |
+| `value` | string | так | Значення |
+| `severity` | string | так | `low`, `medium`, `high`, `critical` |
+| `actor` | string | ні | Користувач/актор |
+| `ip` | string | ні | IP джерела |
+| `unit` | string | ні | Одиниця виміру |
+| `tags` | string | ні | Теги (через `;`) |
+| `correlation_id` | string | ні | Ідентифікатор зв'язаного ланцюжка |
+
+## Типові події
+
+Найуживаніші події в поточному коді:
+
+- `auth_failure`
+- `auth_success`
+- `http_request`
+- `rate_exceeded`
+- `cmd_exec`
+- `telemetry_read`
+- `service_status`
+- `db_error`
+- `port_status`
+- `raw_log`
+
+Також у live-циклі використовуються state-change події від виконання дій:
+
+- `rate_limit_enabled` / `rate_limit_expired`
+- `isolation_enabled` / `isolation_expired`
+- `actor_blocked` / `block_expired`
+- `backup_created`, `restore_started`, `restore_completed`, `restore_failed`
+- `network_degraded`, `network_reset_applied`
+
+## Формати зберігання
+
+| Формат | Файли | Призначення |
+|---|---|---|
+| CSV | `data/events.csv`, `out/incidents.csv`, `out/results.csv`, `out/state.csv`, `out/actions.csv` | batch і dashboard exports |
+| JSONL | `data/live/events.jsonl`, `data/live/normalized.jsonl`, `data/live/actions.jsonl`, `data/live/actions_applied.jsonl` | live-потоки |
+
+## UTC та відображення часу
+
+- У файлових потоках час зберігається у UTC.
+- Dashboard може показувати локальний час тільки на рівні UI.
+
+## Де використовується контракт
+
+1. Emulator генерує Event.
+2. Normalizer парсить raw рядки в Event.
+3. Analyzer читає Event і будує Alert/Incident.
+4. Dashboard відображає зведення на базі `out/*.csv`.
+>>>>>>> ab3854e (docs(wiki): оновити core-сторінки українською за актуальним кодом)

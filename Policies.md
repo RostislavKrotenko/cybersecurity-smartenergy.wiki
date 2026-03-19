@@ -1,5 +1,6 @@
 # Політики безпеки
 
+<<<<<<< HEAD
 Політики безпеки визначені у `config/policies.yaml`. Кожна політика представляє різний рівень захисту і оцінюється незалежно аналізатором для порівняння результатів стійкості.
 
 ## Доступні політики
@@ -28,9 +29,39 @@
 ## Структура політики
 
 Кожен запис політики у `policies.yaml` містить три секції:
+=======
+У проєкті є три політики безпеки, які порівнюються між собою під однаковим потоком подій:
 
-### controls
+- `minimal`
+- `baseline`
+- `standard`
 
+## Як політики впливають на результат
+
+Політики не інтегруються напряму з IAM/firewall у цьому прототипі. Замість цього вони змінюють параметри детекції й відновлення через мультиплікатори в `config/policies.yaml`.
+
+Ключові мультиплікатори:
+
+- `mttd_multiplier`
+- `mttr_multiplier`
+- `threshold_multiplier`
+- `window_multiplier`
+- `impact_multiplier`
+- `prob_multiplier`
+
+Це впливає на:
+
+1. Чутливість правил детекції
+2. Час виявлення (MTTD)
+3. Час відновлення (MTTR)
+4. Підсумкову доступність (Availability)
+
+## Реакції (playbook) у поточному коді
+>>>>>>> ab3854e (docs(wiki): оновити core-сторінки українською за актуальним кодом)
+
+Analyzer після кореляції інцидентів емітить дії за `threat_type`:
+
+<<<<<<< HEAD
 Словник іменованих контролів з прапорцем `enabled` та опціональними параметрами. Вони описують **що** активно у політиці. Аналізатор не застосовує контролі безпосередньо; вони слугують документацією та вхідними даними для значень мультиплікаторів.
 
 Приклад (standard):
@@ -59,9 +90,23 @@ segmentation:
   zones: [scada, corporate, dmz]
   micro_segmentation: true
 ```
+=======
+1. `credential_attack`
+- `block_actor` (`auth`)
 
-### modifiers
+2. `availability_attack`
+- `enable_rate_limit` (`gateway`)
+- `isolate_component` (`api`) для `critical`
 
+3. `integrity_attack`
+- `isolate_component` (`collector`)
+>>>>>>> ab3854e (docs(wiki): оновити core-сторінки українською за актуальним кодом)
+
+4. `outage`
+- `backup_db` (`db`)
+- `restore_db` (`db`)
+
+<<<<<<< HEAD
 Словник з ключами по `threat_type` (`credential_attack`, `availability_attack`, `integrity_attack`, `outage`). Кожен запис містить шість мультиплікаторів, перелічених вище.
 
 Приклад (standard для credential_attack):
@@ -103,3 +148,20 @@ effectiveness = 1 - (avg_mttd_multiplier + avg_mttr_multiplier) / 2
 ```
 
 Вища ефективність означає, що політика більш агресивно скорочує час детекції та відновлення. Звіт (`docs/examples/report.txt`) включає секцію "Top 3 Most Effective Control Sets" на основі цього ранжування.
+=======
+5. `network_failure`
+- `degrade_network` (`network`)
+
+## Захист від шторму дій
+
+У watch-пайплайні працюють два запобіжники:
+
+1. Cooldown для дублюючих actions (щоб не заспамити виконавці)
+2. Restore lock: новий `restore_db` не емітиться, доки попередній `restore_db` unresolved
+
+Це критично для стабільного live-контруру DB/Network.
+
+## Примітка щодо production
+
+Логіка рішень уже є. Для повноцінного продакшн-впровадження потрібні реальні адаптери/екзек’ютори (SOAR, IAM, firewall, network controller).
+>>>>>>> ab3854e (docs(wiki): оновити core-сторінки українською за актуальним кодом)
