@@ -65,4 +65,4 @@ Analyzer -> data/live/actions.jsonl -> Executors (db_writer/network_sim/emulator
 ## Час
 
 - Зберігання: UTC.
-- Dashboard може конвертувати у локальний timezone лише для відображення.
+- Дашборд може конвертувати у локальний timezone лише для відображення.

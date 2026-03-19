@@ -1,6 +1,6 @@
 # Сценарії
 
-Emulator працює у high-rate режимі з фоновим шумом і періодичними attack-burst.
+Емулятор працює у high-rate режимі з фоновим шумом і періодичними attack-burst.
 
 ## Основні сценарії атак
 
@@ -45,7 +45,7 @@ Emulator працює у high-rate режимі з фоновим шумом і 
 
 ## Closed-loop ефект
 
-Emulator також застосовує частину actions до world state:
+Емулятор також застосовує частину actions до world state:
 
 - `enable_rate_limit`
 - `isolate_component`

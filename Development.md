@@ -39,19 +39,19 @@ make test-cov
 .venv/bin/python -m pytest tests -v
 ```
 
-## Патерн змін у Analyzer
+## Патерн змін у аналізаторі
 
 При змінах у реакціях перевіряйте:
 
 1. `decision.py` (playbook)
 2. `pipeline.py` (watch-loop, emit, ack, throttle, lock)
 3. `state_store.py` (відображення state events у `out/state.csv`)
-4. Dashboard cards/charts
+4. Дашборд cards/charts
 
 ## Патерн змін у live_normalized
 
 1. Додати/підправити mapping профілі у `config/mapping.yaml`.
-2. Переконатися, що Normalizer пропускає потрібні події у `normalized.jsonl`.
+2. Переконатися, що нормалізатор пропускає потрібні події у `normalized.jsonl`.
 3. Перевірити інциденти/дії у `out/incidents.csv` і `out/actions.csv`.
 
 ## Корисні команди дебагу

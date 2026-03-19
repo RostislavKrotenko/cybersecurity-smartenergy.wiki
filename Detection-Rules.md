@@ -1,4 +1,4 @@
-# Правила Детекції
+# Правила детекції
 
 Правила задаються у `config/rules.yaml` і виконуються в `src/analyzer/detector.py`.
 
@@ -40,11 +40,11 @@
 - `threshold_multiplier`
 - `window_multiplier`
 
-Тобто effective-пороги/вікна залежать від `minimal|baseline|standard`.
+Тобто ефективні пороги/вікна залежать від `minimal|baseline|standard`.
 
 ## Вихід детектора
 
-На спрацювання генерується `Alert`, далі Correlator об'єднує алерти в `Incident`.
+На спрацювання генерується `Alert`, далі `Correlator` об'єднує алерти в `Incident`.
 
 ## Практична примітка
 

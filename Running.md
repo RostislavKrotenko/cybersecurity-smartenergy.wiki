@@ -61,7 +61,7 @@ docker compose --profile live_normalized up --build
 Потік:
 Emulator -> raw logs -> Normalizer -> normalized.jsonl -> Analyzer
 
-Dashboard: http://localhost:8501
+Дашборд: http://localhost:8501
 
 ## Live через Makefile
 
@@ -92,4 +92,4 @@ make lint
 ## Часові мітки
 
 - У файлах зберігається UTC.
-- У Dashboard час може конвертуватися тільки для відображення.
+- У дашборді час може конвертуватися тільки для відображення.

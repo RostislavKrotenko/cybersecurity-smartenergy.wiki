@@ -25,7 +25,7 @@
 ## Що важливо знати
 
 - Час зберігається в UTC.
-- Dashboard конвертує час лише для відображення.
+- Дашборд конвертує час лише для відображення.
 - Для `db` та `network` працюють окремі виконавці (`db_writer`, `network_sim`) з ACK у `actions_applied.jsonl`.
 - У Analyzer є захист від action-storm: cooldown і lock для `restore_db`.
 
