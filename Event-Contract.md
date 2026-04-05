@@ -46,17 +46,17 @@
 
 | Формат | Файли | Призначення |
 |---|---|---|
-| CSV | `data/events.csv`, `out/incidents.csv`, `out/results.csv`, `out/state.csv`, `out/actions.csv` | batch і dashboard exports |
+| CSV | `data/events.csv`, `out/incidents.csv`, `out/results.csv`, `out/state.csv`, `out/actions.csv` | batch-артефакти та джерело для API/Frontend |
 | JSONL | `data/live/events.jsonl`, `data/live/normalized.jsonl`, `data/live/actions.jsonl`, `data/live/actions_applied.jsonl` | live-потоки |
 
 ## UTC та відображення часу
 
 - У файлових потоках час зберігається у UTC.
-- Дашборд може показувати локальний час тільки на рівні UI.
+- Frontend може показувати локальний час тільки на рівні UI.
 
 ## Де використовується контракт
 
 1. Емулятор генерує `Event`.
 2. Нормалізатор парсить raw-рядки в `Event`.
 3. Аналізатор читає `Event` і будує `Alert`/`Incident`.
-4. Дашборд відображає зведення на базі `out/*.csv`.
+4. API віддає дані, а Frontend відображає зведення на базі `out/*.csv`.

@@ -2,36 +2,38 @@
 
 Ласкаво просимо до Wiki проєкту SmartEnergy Cyber-Resilience Analyzer.
 
-Це прототип closed-loop кіберреагування: від генерації/нормалізації подій до автоматичних дій і відображення стану компонентів у live-дашборді.
+Це прототип closed-loop кіберреагування: від генерації подій до автоматичних дій і live-відображення стану інфраструктури.
 
 ## Загальна архітектура
 
 | Модуль | Роль |
 |---|---|
 | Emulator | Генерація фонових та атакуючих подій, live-потік, closed-loop застосування дій |
-| Normalizer | Перетворення сирих логів у єдиний Event Contract |
 | Analyzer | Детекція, кореляція, метрики, рішення (actions), обробка ACK |
-| Dashboard | Візуалізація KPI, інцидентів, дій та станів компонентів |
+| API | REST API бекенд (FastAPI) |
+| Frontend | React-інтерфейс для KPI, інцидентів, дій та станів компонентів |
+| Normalizer | Опціональний інструмент для нормалізації сирих логів у Event Contract |
 
-## Live профілі
+## Live режим
 
-1. `live_direct`
-- Emulator -> events.jsonl -> Analyzer
+Поточний Docker-режим використовує профіль `live`:
 
-2. `live_normalized`
-- Emulator -> raw logs -> Normalizer -> normalized.jsonl -> Analyzer
-- Окремо Analyzer читає raw `events.jsonl` як state-stream
+- Emulator -> `data/live/events.jsonl` -> Analyzer
+- Analyzer -> `data/live/actions.jsonl` -> виконавці
+- Виконавці -> `data/live/actions_applied.jsonl` -> Analyzer
+- API + Frontend відображають поточний стан і метрики
 
 ## Що важливо знати
 
 - Час зберігається в UTC.
-- Дашборд конвертує час лише для відображення.
+- API та Frontend конвертують час лише для відображення.
 - Для `db` та `network` працюють окремі виконавці (`db_writer`, `network_sim`) з ACK у `actions_applied.jsonl`.
 - У Analyzer є захист від action-storm: cooldown і lock для `restore_db`.
 
 ## Розділи Wiki
 
 - [[Running]] — як запускати проєкт (локально та Docker)
+- [[Architecture]] — актуальна схема модулів і потоків
 - [[Event-Contract]] — схема нормалізованої події та формати
 - [[Policies]] — політики безпеки, playbook і логіка реагування
 - [[Metrics]] — формули метрик і трактування downtime

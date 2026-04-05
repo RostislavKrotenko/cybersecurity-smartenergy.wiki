@@ -3,8 +3,7 @@
 ## Високорівневий потік
 
 ```text
-Emulator -> (raw logs) -> Normalizer -> Analyzer -> out/*.csv -> Dashboard
-          \-> data/live/events.jsonl ------^ (state-stream у live_normalized)
+Emulator -> data/live/events.jsonl -> Analyzer -> out/*.csv -> API -> Frontend
 
 Analyzer -> data/live/actions.jsonl -> Executors (db_writer/network_sim/emulator world)
          <- data/live/actions_applied.jsonl (ACK)
@@ -15,19 +14,18 @@ Analyzer -> data/live/actions.jsonl -> Executors (db_writer/network_sim/emulator
 | Модуль | Призначення |
 |---|---|
 | Emulator | Генерація фонового та атакуючого трафіку, closed-loop застосування частини дій |
-| Normalizer | Парсинг сирих логів у Event Contract (`normalized.jsonl`) |
 | Analyzer | Детекція, кореляція, метрики, playbook-рішення, ACK-підтвердження |
-| Dashboard | Live-візуалізація KPI, інцидентів, дій і станів компонентів |
+| API | REST-інтерфейс для читання інцидентів, дій, стану і метрик |
+| Frontend | Live-візуалізація KPI, інцидентів, дій і станів компонентів |
+| Normalizer | Опціональний парсинг сирих логів у Event Contract (`normalized.jsonl`) |
 
-## Live профілі
+## Docker профілі
 
-1. `live_direct`
-- Analyzer читає `data/live/events.jsonl` без Normalizer.
+1. `live`
+- Повний closed-loop: Emulator + Analyzer + API + Frontend + Postgres + виконавці (`db_writer`, `network_sim`).
 
-2. `live_normalized`
-- Normalizer читає `logs/live/*.log` -> пише `data/live/normalized.jsonl`.
-- Analyzer детектить по `normalized.jsonl`.
-- Analyzer паралельно читає `events.jsonl` як state-stream.
+2. `api`
+- Окремий REST API без live-циклу (працює з уже згенерованими артефактами в `out/`).
 
 ## Closed-loop виконавці
 
@@ -65,4 +63,4 @@ Analyzer -> data/live/actions.jsonl -> Executors (db_writer/network_sim/emulator
 ## Час
 
 - Зберігання: UTC.
-- Дашборд може конвертувати у локальний timezone лише для відображення.
+- Frontend/API можуть конвертувати у локальний timezone лише для відображення.

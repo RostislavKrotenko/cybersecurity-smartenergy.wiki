@@ -27,7 +27,7 @@ make demo-local
 ```bash
 make generate
 make analyze
-make ui
+make api
 ```
 
 ## Live режим (локально)
@@ -43,40 +43,32 @@ make demo-live
 
 ## Live режим через Docker
 
-### Варіант 1: direct
+### Рекомендовано: повний live-профіль
 
 ```bash
-docker compose --profile live_direct up --build
+docker compose --profile live up --build
 ```
 
 Потік:
-Emulator -> events.jsonl -> Analyzer
+- `Emulator -> data/live/events.jsonl -> Analyzer`
+- `Analyzer -> actions.jsonl -> executors -> actions_applied.jsonl -> Analyzer`
+- `API + Frontend` відображають результати в реальному часі
 
-### Варіант 2: normalized
+Основні URL:
 
-```bash
-docker compose --profile live_normalized up --build
-```
-
-Потік:
-Emulator -> raw logs -> Normalizer -> normalized.jsonl -> Analyzer
-
-Дашборд: http://localhost:8501
+- Frontend: http://localhost:5173
+- API docs: http://localhost:8000/api/docs
 
 ## Live через Makefile
 
 ```bash
-# default = live_direct
 make docker-live
-
-# примусово normalized
-make docker-live LIVE_PROFILE=live_normalized
 ```
 
 ## Перевірка стану у live
 
 ```bash
-wc -l data/live/events.jsonl data/live/normalized.jsonl
+wc -l data/live/events.jsonl
 wc -l data/live/actions.jsonl data/live/actions_applied.jsonl
 tail -n 20 out/state.csv
 ```
@@ -92,4 +84,4 @@ make lint
 ## Часові мітки
 
 - У файлах зберігається UTC.
-- У дашборді час може конвертуватися тільки для відображення.
+- У Frontend час може конвертуватися тільки для відображення.

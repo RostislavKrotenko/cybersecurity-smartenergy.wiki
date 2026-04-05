@@ -4,12 +4,14 @@
 
 ```text
 src/
+  adapters/
+  api/
   analyzer/
   contracts/
-  dashboard/
   emulator/
   normalizer/
   shared/
+frontend/
 config/
 tests/
 ```
@@ -46,9 +48,9 @@ make test-cov
 1. `decision.py` (playbook)
 2. `pipeline.py` (watch-loop, emit, ack, throttle, lock)
 3. `state_store.py` (відображення state events у `out/state.csv`)
-4. Дашборд cards/charts
+4. API-моделі/роути та відображення у Frontend
 
-## Патерн змін у live_normalized
+## Патерн змін у normalizer (опційний режим)
 
 1. Додати/підправити mapping профілі у `config/mapping.yaml`.
 2. Переконатися, що нормалізатор пропускає потрібні події у `normalized.jsonl`.
@@ -57,9 +59,10 @@ make test-cov
 ## Корисні команди дебагу
 
 ```bash
-docker compose --profile live_normalized up -d --build
-docker compose logs --tail=100 analyzer-live-normalized
-docker compose logs --tail=100 normalizer-live
+docker compose --profile live up -d --build
+docker compose logs --tail=100 analyzer
+docker compose logs --tail=100 api-live
+docker compose logs --tail=100 frontend
 docker compose logs --tail=100 db-writer
 docker compose logs --tail=100 network-sim
 
