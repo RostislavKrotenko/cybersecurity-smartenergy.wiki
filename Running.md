@@ -3,7 +3,18 @@
 ## Передумови
 
 - Python 3.11+
+- Node.js 20+
 - Docker + Docker Compose
+
+## Важливо про робочий каталог
+
+Виконуйте `docker compose` з кореня репозиторію `cybersecurity-smartenergy`.
+
+Якщо запускаєте з іншого каталогу, використовуйте явний файл:
+
+```bash
+docker compose -f /absolute/path/to/cybersecurity-smartenergy/docker-compose.yml --profile live up -d --build --force-recreate
+```
 
 ## Локальне налаштування
 
@@ -46,7 +57,7 @@ make demo-live
 ### Рекомендовано: повний live-профіль
 
 ```bash
-docker compose --profile live up --build
+docker compose --profile live down -v && docker compose --profile live up -d --build --force-recreate
 ```
 
 Потік:
@@ -59,11 +70,17 @@ docker compose --profile live up --build
 - Frontend: http://localhost:5173
 - API docs: http://localhost:8000/api/docs
 
+Додатково:
+
+- Health: http://localhost:8000/healthz
+
 ## Live через Makefile
 
 ```bash
 make docker-live
 ```
+
+`make docker-live` працює у foreground. Для від'єднаного режиму використовуйте команду з `-d` вище.
 
 ## Перевірка стану у live
 
@@ -71,6 +88,18 @@ make docker-live
 wc -l data/live/events.jsonl
 wc -l data/live/actions.jsonl data/live/actions_applied.jsonl
 tail -n 20 out/state.csv
+docker compose ps
+```
+
+Логи сервісів:
+
+```bash
+docker compose logs --tail=100 emulator
+docker compose logs --tail=100 analyzer
+docker compose logs --tail=100 api-live
+docker compose logs --tail=100 frontend
+docker compose logs --tail=100 db-writer
+docker compose logs --tail=100 network-sim
 ```
 
 ## Тестування та якість

@@ -23,6 +23,7 @@ Analyzer -> data/live/actions.jsonl -> Executors (db_writer/network_sim/emulator
 
 1. `live`
 - Повний closed-loop: Emulator + Analyzer + API + Frontend + Postgres + виконавці (`db_writer`, `network_sim`).
+- Перед стартом виконується `init`, який очищає runtime-артефакти (`data/live`, `out`, `logs/live`).
 
 2. `api`
 - Окремий REST API без live-циклу (працює з уже згенерованими артефактами в `out/`).

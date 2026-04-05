@@ -29,6 +29,7 @@
 - API та Frontend конвертують час лише для відображення.
 - Для `db` та `network` працюють окремі виконавці (`db_writer`, `network_sim`) з ACK у `actions_applied.jsonl`.
 - У Analyzer є захист від action-storm: cooldown і lock для `restore_db`.
+- Для уникнення помилок запускайте Docker-команди з кореня `cybersecurity-smartenergy` (або з `-f /absolute/path/docker-compose.yml`).
 
 ## Розділи Wiki
 
@@ -37,3 +38,4 @@
 - [[Event-Contract]] — схема нормалізованої події та формати
 - [[Policies]] — політики безпеки, playbook і логіка реагування
 - [[Metrics]] — формули метрик і трактування downtime
+- [[Testing]] — стратегія тестування, команди, покриття рівнів та критерії готовності

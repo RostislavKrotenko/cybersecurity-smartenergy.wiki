@@ -25,6 +25,14 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
+Frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
 ## Якість коду
 
 ```bash
@@ -59,12 +67,14 @@ make test-cov
 ## Корисні команди дебагу
 
 ```bash
-docker compose --profile live up -d --build
+docker compose --profile live down -v && docker compose --profile live up -d --build --force-recreate
+docker compose ps
 docker compose logs --tail=100 analyzer
 docker compose logs --tail=100 api-live
 docker compose logs --tail=100 frontend
 docker compose logs --tail=100 db-writer
 docker compose logs --tail=100 network-sim
+docker compose logs --tail=100 emulator
 
 jq -r '.action' data/live/actions.jsonl | sort | uniq -c
 jq -r '.action + " " + .result' data/live/actions_applied.jsonl | tail -n 50
